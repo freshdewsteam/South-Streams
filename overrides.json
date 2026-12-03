@@ -173,6 +173,23 @@
       "imdb": "tt50508547",
       "ottDate": "2026-11-27",
       "platform": "ZEE5"
+    },
+    {
+      "title": "Orijinal",
+      "type": "movie",
+      "lang": "ml",
+      "imdb": "tt43986787",
+      "ottDate": "2026-12-04",
+      "platform": "ManoramaMAX"
+    },
+    {
+      "title": "Aaram",
+      "type": "movie",
+      "lang": "ml",
+      "tmdb": 1624274,
+      "imdb": "tt39460608",
+      "ottDate": "2026-12-11",
+      "platform": "SonyLIV"
     }
   ]
 }
