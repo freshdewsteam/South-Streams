@@ -1150,13 +1150,16 @@ async function processMovie(item, lang, expectedLang) {
     // OTT date priority: override → 91mobiles → TMDB India digital release → TMDB release
     let digitalIN = tmdbDigitalDateIN(detail);
     if (digitalIN && detail.release_date && digitalIN <= detail.release_date) digitalIN = '';
-    const confirmedOtt = !!(validDay0Platform || item.fromOverride || item.arrivalDate || (ovr && (ovr.ottDate || ovr.platform)));
+    // A 91mobiles date only confirms OTT when 91mobiles also names a platform or
+    // tags the card (OTT) — cinema-only cards carry their cinema date (Bouma)
+    const arrivalOtt = validDay0Platform ? (item.arrivalDate || '') : '';
+    const confirmedOtt = !!(validDay0Platform || item.fromOverride || (ovr && (ovr.ottDate || ovr.platform)));
     if (!confirmedOtt && !digitalIN && tooFreshForOtt(detail.release_date)) {
       lastFailReason = 'released ' + detail.release_date + ' — likely still in cinemas (no OTT confirmation)';
       setRetry(movieCache, cacheKey); return null;
     }
-    const ottDate = (ovr && ovr.ottDate) || item.arrivalDate || digitalIN || detail.release_date || '';
-    const label = ((ovr && ovr.ottDate) || item.arrivalDate || digitalIN) ? '📅 OTT Release:' : '📅 Released:';
+    const ottDate = (ovr && ovr.ottDate) || arrivalOtt || digitalIN || detail.release_date || '';
+    const label = ((ovr && ovr.ottDate) || arrivalOtt || digitalIN) ? '📅 OTT Release:' : '📅 Released:';
 
     const meta = buildMeta({
       imdbId, type: 'movie',
