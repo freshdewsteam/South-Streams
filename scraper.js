@@ -305,7 +305,10 @@ const SOON_MAX  = 8; // cap per catalogue so "available now" stays visible
 // that released this recently, with no TMDB India digital date, is almost
 // always still in cinemas — TMDB's provider list is often pre-filled.
 // (Bouma, 12 Nov 2026: theatrical, but TMDB listed Prime Video/Zee5.)
-const THEATRICAL_GUARD_DAYS = 21;
+// 42 days covers the usual 4-6 week cinema-to-OTT gap for Malayalam/Tamil films.
+// A TMDB "digital" date on the same day as the cinema date is ignored (Bouma
+// again: someone entered its cinema date as the India digital date).
+const THEATRICAL_GUARD_DAYS = 42;
 function tooFreshForOtt(releaseDate) {
   if (!releaseDate) return false;
   return releaseDate > cutoffDate(THEATRICAL_GUARD_DAYS);
@@ -1145,7 +1148,8 @@ async function processMovie(item, lang, expectedLang) {
     if (!platform) { lastFailReason = 'no OTT platform known yet (TMDB providers lag)'; setRetry(movieCache, cacheKey); return null; }
 
     // OTT date priority: override → 91mobiles → TMDB India digital release → TMDB release
-    const digitalIN = tmdbDigitalDateIN(detail);
+    let digitalIN = tmdbDigitalDateIN(detail);
+    if (digitalIN && detail.release_date && digitalIN <= detail.release_date) digitalIN = '';
     const confirmedOtt = !!(validDay0Platform || item.fromOverride || item.arrivalDate || (ovr && (ovr.ottDate || ovr.platform)));
     if (!confirmedOtt && !digitalIN && tooFreshForOtt(detail.release_date)) {
       lastFailReason = 'released ' + detail.release_date + ' — likely still in cinemas (no OTT confirmation)';
