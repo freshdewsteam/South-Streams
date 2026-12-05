@@ -486,8 +486,10 @@ function m91BuildFilterUrl(kind, startOffset) {
 
 function m91BuildLegacyAjaxUrl(slug, kind, lang, startOffset) {
   const isShow = kind === 'SHOW';
+  // Same "available" filter as the main feed: streaming/rent/buy only, no theatre
+  const available = isShow ? 'Stream,Rent' : 'Stream,Rent,Buy';
   const params = new URLSearchParams({
-    qp: 'contentTypes:' + (isShow ? 'show' : 'movie') + '~languages:' + { ml: 28, ta: 63 }[lang],
+    qp: 'available:' + available + '~contentTypes:' + (isShow ? 'show' : 'movie') + '~languages:' + { ml: 28, ta: 63 }[lang],
     sortOrder: 'desc',
     sortBy: 'ottReleaseDate',
     start: String(startOffset || '1'),
