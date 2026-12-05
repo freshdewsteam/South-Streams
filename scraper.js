@@ -117,6 +117,17 @@ if (!ZENROWS_KEY && !SCRAPERAPI_KEY) console.warn('[Config] ⚠️ No proxy key 
 // ── PLATFORMS: accept ALL OTT platforms; reject only ticketing sites ─────────
 const THEATRICAL_REGEX = /\b(bookmyshow|paytm|pvr|inox|cin[eé]polis|ticketnew|justickets)\b/i;
 
+// Titles whose 91mobiles card offers ticket booking (BookMyShow etc.) and no
+// streaming platform: still in cinemas. Filled while parsing 91mobiles,
+// checked before any title is added (91mobiles, TMDB Discover or cache).
+// A streaming listing on any 91mobiles source wins over a stale ticketing one.
+const inCinemas = new Set();
+const onOttCards = new Set();
+function isInCinemas(title) {
+  const k = normTitle(m91CleanTitle(title));
+  return !!k && inCinemas.has(k) && !onOttCards.has(k);
+}
+
 function cleanPlatformNames(rawStr) {
   if (!rawStr) return '';
   const parts = String(rawStr).split(/[|,]/).map(s => s.trim()).filter(Boolean);
@@ -618,8 +629,8 @@ async function m91FetchLegacyAjax(slug, kind, lang, startOffset) {
 
 function m91ParsePage(html, langLabel, isShow, label) {
   const items = [];
-  const stats = { blocks: 0, noTitle: 0, noMeta: 0, lang: 0, noDate: 0, future: 0, old: 0, noPlatform: 0, kept: 0 };
-  const samples = { lang: [], old: [], noPlatform: [] };
+  const stats = { blocks: 0, noTitle: 0, noMeta: 0, lang: 0, noDate: 0, future: 0, old: 0, noPlatform: 0, cinema: 0, kept: 0 };
+  const samples = { lang: [], old: [], noPlatform: [], cinema: [] };
   const keptSamples = [];
   const lookback = isShow ? M91_SHOW_LOOKBACK_DAYS : M91_MOVIE_LOOKBACK_DAYS;
 
@@ -685,6 +696,16 @@ function m91ParsePage(html, langLabel, isShow, label) {
     let finalPlatform = cleanPlatformNames(rawPlatforms.join(', '));
     if (!finalPlatform && /\(OTT\)/i.test(meta)) finalPlatform = 'OTT / Streaming';
 
+    if (finalPlatform) onOttCards.add(normTitle(title));
+    // Ticket booking (BookMyShow etc.) and no streaming platform = in cinemas
+    const ticketing = rawPlatforms.some(p => THEATRICAL_REGEX.test(p)) || THEATRICAL_REGEX.test(block);
+    if (ticketing && !finalPlatform) {
+      inCinemas.add(normTitle(title));
+      stats.cinema++;
+      if (samples.cinema.length < 3) samples.cinema.push(title + ' [' + meta.slice(0, 60) + ']');
+      continue;
+    }
+
     if (!finalPlatform) {
       stats.noPlatform++;
       if (samples.noPlatform.length < 2) samples.noPlatform.push(title + ' [' + meta.slice(0, 80) + ']');
@@ -708,9 +729,9 @@ function m91ParsePage(html, langLabel, isShow, label) {
 
   console.log('[91Mobiles] ' + label + ' parse: blocks=' + stats.blocks + ' kept=' + stats.kept +
     ' (dropped — lang:' + stats.lang + ' noDate:' + stats.noDate + ' future:' + stats.future +
-    ' tooOld:' + stats.old + ' | noPlatform:' + stats.noPlatform + '→TMDB-check' +
+    ' tooOld:' + stats.old + ' inCinemas:' + stats.cinema + ' | noPlatform:' + stats.noPlatform + '→TMDB-check' +
     ' noTitle:' + stats.noTitle + ' noMeta:' + stats.noMeta + ')');
-  for (const k of ['lang', 'old', 'noPlatform']) {
+  for (const k of ['lang', 'old', 'noPlatform', 'cinema']) {
     if (samples[k].length) console.log('[91Mobiles] ' + label + ' ' + k + ': ' + samples[k].join('  ||  '));
   }
   if (keptSamples.length) console.log('[91Mobiles] ' + label + ' kept samples: ' + keptSamples.join('  ||  '));
@@ -1154,6 +1175,10 @@ async function processMovie(item, lang, expectedLang) {
     // tags the card (OTT) — cinema-only cards carry their cinema date (Bouma)
     const arrivalOtt = validDay0Platform ? (item.arrivalDate || '') : '';
     const confirmedOtt = !!(validDay0Platform || item.fromOverride || (ovr && (ovr.ottDate || ovr.platform)));
+    if (!confirmedOtt && (isInCinemas(detail.title) || isInCinemas(item.title))) {
+      lastFailReason = '91mobiles lists it on BookMyShow (in cinemas)';
+      setRetry(movieCache, cacheKey); return null;
+    }
     if (!confirmedOtt && !digitalIN && tooFreshForOtt(detail.release_date)) {
       lastFailReason = 'released ' + detail.release_date + ' — likely still in cinemas (no OTT confirmation)';
       setRetry(movieCache, cacheKey); return null;
@@ -1668,6 +1693,15 @@ async function scrapeMovies(lang) {
   }
 
   const day0Items = await fetchDay0Items(lang, 'MOVIE');
+  // Cached entries 91mobiles now shows on BookMyShow (no OTT) are held back
+  for (let i = metas.length - 1; i >= 0; i--) {
+    const m = metas[i];
+    if (!isInCinemas(m.name) || overrideByImdb(m.id, 'movie')) continue;
+    console.log('[Guard] 🎟️ ' + m.name + ' is on BookMyShow (91mobiles) — held back until it streams');
+    for (const [k, v] of Object.entries(movieCache)) if (k.startsWith(lang + '_') && v && v.id === m.id) setRetry(movieCache, k);
+    processedImdbIds.delete(m.id);
+    metas.splice(i, 1);
+  }
   const soon = [];
   for (const day0Item of day0Items) {
     const cacheKey = lang + '_' + day0Item.id;
