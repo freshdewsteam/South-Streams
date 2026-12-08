@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
-const { scrapeMalayalam, scrapeTamil, getUnmatched } = require('../scraper.js');
+const { scrapeMalayalam, scrapeTamil, getUnmatched, getNeedsCheck } = require('../scraper.js');
 const { tagPosters } = require('./tag-posters.js');
 
 // Posts to a Discord-style webhook (WEBHOOK_URL secret). Optional.
@@ -57,6 +57,38 @@ async function writeUnmatched() {
     await postWebhook('⚠️ ' + fresh.length + ' new title(s) could not be added:\n' + lines.join('\n') +
       (fresh.length > 15 ? '\n…and ' + (fresh.length - 15) + ' more (data/unmatched.json)' : '') +
       '\nFix: add them to overrides.json');
+  }
+}
+
+// ── NEEDS A MANUAL CHECK ───────────────────────────────────────────────────
+// data/check.json lists titles 91mobiles shows with BOTH a ticketing site and
+// a streaming platform. They're held back as "in cinemas"; the webhook asks
+// for a check once per title. Fix: add the real OTT date to overrides.json
+// (title, type, ottDate, platform) — or do nothing if it isn't streaming yet.
+async function writeNeedsCheck() {
+  const file = path.join(__dirname, '..', 'data', 'check.json');
+  let prev = { items: [] };
+  try { prev = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {}
+  const keyOf = (u) => u.lang + '|' + u.type + '|' + String(u.title).toLowerCase();
+  const prevByKey = new Map((prev.items || []).map(u => [keyOf(u), u]));
+  const now = new Date().toISOString();
+  const items = getNeedsCheck().map(u => {
+    const p = prevByKey.get(keyOf(u));
+    return Object.assign({}, u, { firstSeen: (p && p.firstSeen) || now });
+  });
+  fs.writeFileSync(file, JSON.stringify({
+    _help: 'In cinemas AND listed on a streaming platform by 91mobiles. Held back until checked. If it is streaming, add its OTT date to overrides.json.',
+    builtAt: now, count: items.length, items }, null, 2));
+  console.log('\n🎟️ Needs a check: ' + items.length + ' (see data/check.json)');
+  for (const u of items) console.log('   • [' + u.lang + ' ' + u.type + '] ' + u.title + ' — ' + u.ticketing + ' + ' + u.platform);
+
+  const fresh = items.filter(u => !prevByKey.has(keyOf(u)));
+  if (fresh.length) {
+    const lines = fresh.slice(0, 15).map(u => '• [' + u.lang + ' ' + u.type + '] **' + u.title + '**: ' +
+      u.ticketing + ' and ' + u.platform + ' (91mobiles date ' + u.cardDate + ')');
+    await postWebhook('Please check: ' + fresh.length + ' title(s) are in cinemas but 91mobiles also lists a streaming platform. ' +
+      'They are held back for now.\n' + lines.join('\n') +
+      '\nIf one is already streaming (or you know the date), add it to overrides.json with ottDate and platform.');
   }
 }
 
@@ -139,6 +171,7 @@ async function buildCache() {
   console.log('   Tamil Series:     ' + result['tamil-series'].length);
 
   try { await writeUnmatched(); } catch (e) { console.warn('⚠️ Unmatched report failed: ' + e.message); }
+  try { await writeNeedsCheck(); } catch (e) { console.warn('⚠️ Check report failed: ' + e.message); }
 }
 
 buildCache().catch(e => {

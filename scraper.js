@@ -110,6 +110,17 @@ function noteUnmatched(lang, type, title, reason, extra) {
 }
 function getUnmatched() { return unmatched.map(({ _key, ...rest }) => rest); }
 
+// Titles 91mobiles shows with BOTH ticket booking and a streaming platform:
+// held back as "in cinemas", but worth a manual look (the OTT date may be
+// announced or may have just started). build-cache.js alerts on new ones.
+const needsCheck = [];
+function noteNeedsCheck(entry) {
+  const key = entry.lang + '|' + entry.type + '|' + entry.title.toLowerCase();
+  if (needsCheck.some(n => n._key === key)) return;
+  needsCheck.push(Object.assign({ _key: key }, entry));
+}
+function getNeedsCheck() { return needsCheck.map(({ _key, ...rest }) => rest); }
+
 if (!TMDB_KEY) console.error('[Config] ❌ TMDB_API_KEY is NOT set — nothing will work');
 if (!OMDB_KEY) console.warn('[Config] ⚠️ OMDB_API_KEY not set — some IMDb IDs will be unresolvable');
 if (!ZENROWS_KEY && !SCRAPERAPI_KEY) console.warn('[Config] ⚠️ No proxy key set (ZENROWS_API_KEY / SCRAPERAPI_KEY) — if 91mobiles serves stale data to the runner, fresh titles cannot be fetched');
@@ -707,6 +718,12 @@ function m91ParsePage(html, langLabel, isShow, label) {
     const ottConfirmed = /\(OTT\)/i.test(meta) || !!(ovrCard && ovrCard.ottDate && ovrCard.ottDate <= istDate(SOON_DAYS));
     if (finalPlatform && (!ticketing || ottConfirmed)) onOttCards.add(normTitle(title));
     if (ticketing && !ottConfirmed) {
+      // Ticketing + a streaming platform and no override yet: ask for a manual check
+      if (finalPlatform && !ovrCard) noteNeedsCheck({
+        lang: langLabel === 'malayalam' ? 'ml' : 'ta', type: isShow ? 'series' : 'movie', title,
+        platform: finalPlatform, cardDate: dateStr,
+        ticketing: [...new Set(rawPlatforms.filter(p => THEATRICAL_REGEX.test(p)))].join(', ') || 'ticket booking',
+      });
       inCinemas.add(normTitle(title));
       stats.cinema++;
       if (samples.cinema.length < 3) samples.cinema.push(title + ' [' + meta.slice(0, 60) + ']');
@@ -1901,6 +1918,6 @@ async function scrapeTamil(type) {
   }
 }
 
-module.exports = { scrapeMalayalam, scrapeTamil, getHealthStatus, getUnmatched };
+module.exports = { scrapeMalayalam, scrapeTamil, getHealthStatus, getUnmatched, getNeedsCheck };
 
 // ── END OF FILE — South Streams scraper v11 ──
