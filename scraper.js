@@ -698,10 +698,15 @@ function m91ParsePage(html, langLabel, isShow, label) {
     let finalPlatform = cleanPlatformNames(rawPlatforms.join(', '));
     if (!finalPlatform && /\(OTT\)/i.test(meta)) finalPlatform = 'OTT / Streaming';
 
-    if (finalPlatform) onOttCards.add(normTitle(title));
-    // Ticket booking (BookMyShow etc.) and no streaming platform = in cinemas
+    // Ticket booking (BookMyShow etc.) = still in cinemas, even if 91mobiles
+    // already lists the announced OTT platform (Melcow Pondicherry: BookMyShow +
+    // JioHotstar weeks before its 18 Dec stream date). Only a card whose date is
+    // tagged (OTT), or an overrides.json OTT date that has arrived, beats it.
     const ticketing = rawPlatforms.some(p => THEATRICAL_REGEX.test(p)) || THEATRICAL_REGEX.test(block);
-    if (ticketing && !finalPlatform) {
+    const ovrCard = overrideByTitle(title, isShow ? 'series' : 'movie');
+    const ottConfirmed = /\(OTT\)/i.test(meta) || !!(ovrCard && ovrCard.ottDate && ovrCard.ottDate <= istDate(SOON_DAYS));
+    if (finalPlatform && (!ticketing || ottConfirmed)) onOttCards.add(normTitle(title));
+    if (ticketing && !ottConfirmed) {
       inCinemas.add(normTitle(title));
       stats.cinema++;
       if (samples.cinema.length < 3) samples.cinema.push(title + ' [' + meta.slice(0, 60) + ']');

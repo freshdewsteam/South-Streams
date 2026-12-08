@@ -190,6 +190,12 @@
       "imdb": "tt39460608",
       "ottDate": "2026-12-11",
       "platform": "SonyLIV"
+    },
+    {
+      "title": "Melcow Pondicherry",
+      "type": "movie",
+      "ottDate": "2026-12-18",
+      "platform": "JioHotstar"
     }
   ]
 }
