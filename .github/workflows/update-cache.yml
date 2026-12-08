@@ -96,3 +96,15 @@ jobs:
           git commit -q -m "cache: $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:cache
           echo "✅ Published cache branch"
+
+      # Any failed step (build crash, refused publish, push error) posts a short
+      # message with a link to the run. Does nothing if WEBHOOK_URL isn't set.
+      - name: Alert on failure
+        if: failure()
+        env:
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -z "$WEBHOOK_URL" ] && exit 0
+          MSG="South Streams build FAILED. The live catalogue still shows the last good data. Details: $RUN_URL"
+          curl -s -m 15 -H "Content-Type: application/json" -d "{\"username\":\"South Streams\",\"content\":\"$MSG\"}" "$WEBHOOK_URL" > /dev/null || true

@@ -196,6 +196,15 @@
       "type": "movie",
       "ottDate": "2026-12-18",
       "platform": "JioHotstar"
+    },
+    {
+      "title": "Raathiri",
+      "type": "series",
+      "lang": "ta",
+      "tmdb": 343170,
+      "imdb": "tt52630276",
+      "ottDate": "2026-11-27",
+      "platform": "Aha"
     }
   ]
 }

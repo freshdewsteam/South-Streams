@@ -137,18 +137,25 @@ async function buildCache() {
   let previous = null;
   try { previous = JSON.parse(fs.readFileSync(cachePath, 'utf8')); } catch (e) {}
 
+  const emptied = [];
   for (const key of KEYS) {
     if ((!result[key] || result[key].length === 0) &&
         previous && Array.isArray(previous[key]) && previous[key].length > 0) {
       console.warn('⚠️ ' + key + ': scrape returned 0 items — keeping ' +
         previous[key].length + ' items from previous cache');
       result[key] = previous[key];
+      emptied.push(key);
     }
+  }
+  if (emptied.length) {
+    await postWebhook('South Streams build problem: ' + emptied.join(', ') + ' came back empty (TMDB key, 91mobiles or a site change?). ' +
+      'The previous list is still being served, so nothing new is being added there until this is fixed.');
   }
 
   const total = KEYS.reduce((n, k) => n + result[k].length, 0);
   if (total < 20) {
     console.error('❌ FATAL: only ' + total + ' items total — refusing to publish. Last good cache.json untouched.');
+    await postWebhook('South Streams build FAILED: only ' + total + ' titles found, so nothing was published. The live catalogue still shows the last good data.');
     process.exit(1);
   }
 
