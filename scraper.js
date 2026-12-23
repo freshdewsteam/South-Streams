@@ -962,6 +962,24 @@ async function tmdbIdByTitle(title, lang, type) {
     } catch (e) {}
     if (found.size) break;
   }
+  // Different romanisation (Merrikutty / Merikutty): search each long word
+  if (!found.size) {
+    const words = [...new Set(String(title).split(/[^A-Za-z0-9]+/).filter(w => w.length >= 4))]
+      .sort((a, b) => b.length - a.length).slice(0, 3);
+    for (const w of words) {
+      try {
+        const data = await tmdb((type === 'series' ? '/search/tv' : '/search/movie') + '?query=' + encodeURIComponent(w) + '&language=en-US&page=1');
+        for (const c of (data.results || [])) {
+          if (c.original_language !== lang) continue;
+          const names = [c.title, c.name, c.original_title, c.original_name].filter(Boolean);
+          if (!names.some(n => phonKey(n) === key)) continue;
+          const y = +String(c.release_date || c.first_air_date || '').slice(0, 4);
+          if (y && y < minYear) continue;
+          found.set(c.id, c);
+        }
+      } catch (e) {}
+    }
+  }
   return found.size === 1 ? [...found.keys()][0] : null;
 }
 

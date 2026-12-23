@@ -217,6 +217,8 @@
       "title": "Hail Mary",
       "type": "movie",
       "lang": "ml",
+      "tmdb": 1704200,
+      "imdb": "tt44090225",
       "ottDate": "2026-12-24",
       "platform": "Netflix"
     },
@@ -224,6 +226,8 @@
       "title": "Udumbanchola Vision",
       "type": "movie",
       "lang": "ml",
+      "tmdb": 1244547,
+      "imdb": "tt32915949",
       "ottDate": "2026-12-24",
       "platform": "Sun NXT"
     },
@@ -231,6 +235,8 @@
       "title": "Bachelor Party D'eux",
       "type": "movie",
       "lang": "ml",
+      "tmdb": 1533928,
+      "imdb": "tt41075537",
       "ottDate": "2026-12-25",
       "platform": "ZEE5"
     },
@@ -238,6 +244,8 @@
       "title": "Cosmic Samson",
       "type": "movie",
       "lang": "ml",
+      "tmdb": 1179380,
+      "imdb": "tt39139918",
       "ottDate": "2026-12-25",
       "platform": "Netflix"
     }
