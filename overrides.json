@@ -205,6 +205,41 @@
       "imdb": "tt52630276",
       "ottDate": "2026-11-27",
       "platform": "Aha"
+    },
+    {
+      "title": "Merrikutty Joseph Case",
+      "type": "movie",
+      "lang": "ml",
+      "ottDate": "2026-12-24",
+      "platform": "ManoramaMAX, Prime Video"
+    },
+    {
+      "title": "Hail Mary",
+      "type": "movie",
+      "lang": "ml",
+      "ottDate": "2026-12-24",
+      "platform": "Netflix"
+    },
+    {
+      "title": "Udumbanchola Vision",
+      "type": "movie",
+      "lang": "ml",
+      "ottDate": "2026-12-24",
+      "platform": "Sun NXT"
+    },
+    {
+      "title": "Bachelor Party D'eux",
+      "type": "movie",
+      "lang": "ml",
+      "ottDate": "2026-12-25",
+      "platform": "ZEE5"
+    },
+    {
+      "title": "Cosmic Samson",
+      "type": "movie",
+      "lang": "ml",
+      "ottDate": "2026-12-25",
+      "platform": "Netflix"
     }
   ]
 }

@@ -941,6 +941,30 @@ async function fetch91Mobiles(lang, kind) {
   }
 }
 
+// TMDB search for a manual add that has only a title: same language, title
+// equal by spelling-tolerant key, released in the last 2 years; exactly one hit.
+async function tmdbIdByTitle(title, lang, type) {
+  const key = phonKey(title);
+  if (!key) return null;
+  const minYear = new Date().getFullYear() - 2;
+  const found = new Map();
+  for (const v of getTitleVariations(title)) {
+    try {
+      const data = await tmdb((type === 'series' ? '/search/tv' : '/search/movie') + '?query=' + encodeURIComponent(v) + '&language=en-US&page=1');
+      for (const c of (data.results || [])) {
+        if (c.original_language !== lang) continue;
+        const names = [c.title, c.name, c.original_title, c.original_name].filter(Boolean);
+        if (!names.some(n => phonKey(n) === key)) continue;
+        const y = +String(c.release_date || c.first_air_date || '').slice(0, 4);
+        if (y && y < minYear) continue;
+        found.set(c.id, c);
+      }
+    } catch (e) {}
+    if (found.size) break;
+  }
+  return found.size === 1 ? [...found.keys()][0] : null;
+}
+
 async function fetchDay0Items(lang, kind) {
   let items = [];
   try { items = await fetch91Mobiles(lang, kind); } catch (e) { items = []; }
@@ -949,9 +973,18 @@ async function fetchDay0Items(lang, kind) {
   // 91mobiles never lists them (replaces the old Google Sheet).
   const type = ovrType(kind);
   for (const o of overrides) {
-    if (o.hide || o.lang !== lang || !ovrTypeOk(o, type) || !(o.tmdb || o.imdb)) continue;
+    if (o.hide || o.lang !== lang || !ovrTypeOk(o, type) || !(o.tmdb || o.imdb || o.title)) continue;
     if (!o.type) continue; // manual adds must say movie or series
     let tmdbId = o.tmdb || null;
+    // Title only (no IDs yet): look it up on TMDB — logged so the ID can be pinned
+    if (!tmdbId && !o.imdb) {
+      tmdbId = await tmdbIdByTitle(o.title, lang, type);
+      if (tmdbId) console.log('[Override] 🔎 "' + o.title + '" → TMDB ' + tmdbId + ' (found by title — pin it in overrides.json)');
+      else {
+        noteUnmatched(lang, type, o.title, 'override has no ID and TMDB search found no single match — add tmdb or imdb', { ottDate: o.ottDate, platform: o.platform, source: 'overrides.json' });
+        continue;
+      }
+    }
     if (!tmdbId) {
       try {
         const f = await tmdb('/find/' + o.imdb + '?external_source=imdb_id');
