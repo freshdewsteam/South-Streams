@@ -248,6 +248,13 @@
       "imdb": "tt39139918",
       "ottDate": "2026-12-25",
       "platform": "Netflix"
+    },
+    {
+      "title": "Mayan: Chapter 1",
+      "type": "movie",
+      "lang": "ml",
+      "ottDate": "2027-01-01",
+      "platform": "JioHotstar"
     }
   ]
 }
